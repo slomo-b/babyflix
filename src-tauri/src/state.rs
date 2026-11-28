@@ -47,6 +47,12 @@ pub struct App {
     pub capabilities: RwLock<Value>,
     /// Films/episodes downloaded for offline playback.
     pub downloads: Arc<crate::downloads::Downloads>,
+    /// Container extension that actually worked per title.
+    ///
+    /// Some catalogue entries name the wrong container (a film listed as `mp4` that
+    /// is delivered as `mkv` answers with an error), so the working one is probed
+    /// once and remembered.
+    pub stream_ext: RwLock<HashMap<String, (std::time::Instant, String)>>,
 }
 
 impl App {
@@ -84,6 +90,7 @@ impl App {
             remux,
             capabilities: RwLock::new(Value::Null),
             downloads,
+            stream_ext: RwLock::new(HashMap::new()),
         })
     }
 

@@ -865,6 +865,86 @@ async fn player(
 }
 
 /// Resolve the playable URL for an item - identical for every playback engine.
+/// Container extensions to try for a film, in the most likely order.
+fn ext_candidates(kind: &str, requested: Option<&str>, s: &xtream::Session) -> Vec<String> {
+    if kind == "live" {
+        return vec![xtream::preferred_ext(s, "live", None)];
+    }
+    let mut list: Vec<String> = Vec::new();
+    if let Some(e) = requested {
+        list.push(e.to_lowercase());
+    }
+    for e in ["mkv", "mp4", "avi", "m4v", "mov"] {
+        if !list.iter().any(|x| x == e) {
+            list.push(e.to_string());
+        }
+    }
+    list.truncate(4);
+    list
+}
+
+/// Does the panel actually deliver data for this URL?
+async fn stream_reachable(app: &Arc<App>, url: &str) -> bool {
+    match app
+        .client
+        .get(url)
+        .header(reqwest::header::RANGE, "bytes=0-1")
+        .send()
+        .await
+    {
+        Ok(r) => {
+            let text = r
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .map(|c| c.to_ascii_lowercase().starts_with("text/"))
+                .unwrap_or(false);
+            r.status().is_success() && !text
+        }
+        Err(_) => false,
+    }
+}
+
+/// Resolve the stream URL and the extension that actually works.
+///
+/// Some entries are listed with the wrong container (`mp4` while the provider only
+/// has `mkv`), which used to make the film unplayable. The first working candidate
+/// is remembered per title.
+async fn resolve_stream_url(
+    app: &Arc<App>,
+    s: &xtream::Session,
+    kind: &str,
+    id: &str,
+    ext: Option<String>,
+) -> (String, String) {
+    let key = format!("{kind}:{id}");
+    if let Some((at, e)) = app.stream_ext.read().await.get(&key).cloned() {
+        if at.elapsed() < std::time::Duration::from_secs(6 * 3600) {
+            return (xtream::stream_url(s, kind, id, &e), e);
+        }
+    }
+
+    let candidates = ext_candidates(kind, ext.as_deref().filter(|e| !e.is_empty()), s);
+    let mut first: Option<(String, String)> = None;
+    for e in candidates {
+        let url = xtream::stream_url(s, kind, id, &e);
+        if first.is_none() {
+            first = Some((url.clone(), e.clone()));
+        }
+        if stream_reachable(app, &url).await {
+            app.stream_ext
+                .write()
+                .await
+                .insert(key, (std::time::Instant::now(), e.clone()));
+            return (url, e);
+        }
+    }
+    first.unwrap_or_else(|| {
+        let e = xtream::preferred_ext(s, kind, None);
+        (xtream::stream_url(s, kind, id, &e), e)
+    })
+}
+
 async fn play_url(
     app: &Arc<App>,
     s: &xtream::Session,
@@ -889,13 +969,8 @@ async fn play_url(
         // play HLS. Honouring that "ts" handed raw MPEG-TS to hls.js, which cannot
         // parse it - and the open TS stream also blocked the panel's single
         // connection. For live, always ask the panel for its preferred format.
-        let ext = if kind == "live" {
-            xtream::preferred_ext(s, "live", None)
-        } else {
-            ext.filter(|e| !e.is_empty())
-                .unwrap_or_else(|| xtream::preferred_ext(s, kind, None))
-        };
-        Ok(xtream::stream_url(s, kind, id, &ext))
+        let (url, _ext) = resolve_stream_url(app, s, kind, id, ext).await;
+        Ok(url)
     }
 }
 
@@ -1014,13 +1089,9 @@ async fn remux_start(State(app): State<Arc<App>>, Query(q): Query<RemuxQ>) -> Ap
         (path.to_string_lossy().to_string(), ext)
     } else {
         let s = app.session().await.ok_or(ApiError("Not signed in.".into()))?;
-        let ext = q
-            .ext
-            .clone()
-            .filter(|e| !e.is_empty())
-            .unwrap_or_else(|| xtream::preferred_ext(&s, &q.kind, None));
-        let url = xtream::stream_url(&s, &q.kind, &q.id, &ext);
-        (url, ext)
+        // The catalogue's extension is not always the one the panel serves
+        // (an entry listed as mp4 may only exist as mkv).
+        resolve_stream_url(&app, &s, &q.kind, &q.id, q.ext.clone()).await
     };
     let caps = {
         let report = app.capabilities.read().await;
@@ -1120,12 +1191,7 @@ struct StreamsQ {
 
 async fn streams(State(app): State<Arc<App>>, Query(q): Query<StreamsQ>) -> ApiResult {
     let s = app.session().await.ok_or(ApiError("Not signed in.".into()))?;
-    let ext = q
-        .ext
-        .clone()
-        .filter(|e| !e.is_empty())
-        .unwrap_or_else(|| xtream::preferred_ext(&s, &q.kind, None));
-    let url = xtream::stream_url(&s, &q.kind, &q.id, &ext);
+    let (url, _ext) = resolve_stream_url(&app, &s, &q.kind, &q.id, q.ext.clone()).await;
     let app2 = app.clone();
     let is_live = q.kind == "live";
     let info = tokio::task::spawn_blocking(move || app2.remux.probe_streams(&url, is_live))
@@ -1212,11 +1278,10 @@ async fn downloads_list(State(app): State<Arc<App>>) -> Json<Value> {
 
 async fn download_start(State(app): State<Arc<App>>, Json(req): Json<DownloadReq>) -> ApiResult {
     let s = app.session().await.ok_or(ApiError("Not signed in.".into()))?;
-    let ext = req
-        .ext
-        .filter(|e| !e.is_empty())
-        .unwrap_or_else(|| xtream::preferred_ext(&s, &req.kind, None));
-    let url = xtream::stream_url(&s, &req.kind, &req.id, &ext);
+    // Use the extension the panel really serves, so the file is fetched from a
+    // working URL and stored with the right suffix.
+    let (url, ext) =
+        resolve_stream_url(&app, &s, &req.kind, &req.id, req.ext.clone()).await;
     // Which detail page belongs to this download (episodes share the series one).
     let meta_kind = if req.kind == "series" {
         req.series_id.clone().map(|sid| ("series".to_string(), sid))

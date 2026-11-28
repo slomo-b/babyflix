@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.5.39] — 2026-11-28
+
+### Fixed
+- **"(T)Raumschiff Surprise" could not be played.** The catalogue lists the film as `mp4`, but the
+  provider only serves it as `mkv`: asking for the `mp4` URL returned **HTTP 551 with no data**, so
+  the player waited forever on an empty stream.
+
+  The app now probes the other usual containers (`mkv`, `mp4`, `avi`, `m4v`) when the first attempt
+  delivers nothing, remembers the one that works (six hours) and uses it for playback, streaming
+  probes and downloads alike.
+
+  Measured for this film:
+
+  | request | response |
+  |---|---|
+  | `ext=mp4` | `551`, `text/html`, 0 bytes |
+  | `ext=mkv` | `200`, `video/x-matroska`, 376 MB (HEVC 1920×818 + AC-3 5.1) |
+
 ## [1.5.38] — 2026-11-23
 
 ### Fixed

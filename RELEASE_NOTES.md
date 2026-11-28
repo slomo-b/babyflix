@@ -4,6 +4,12 @@ A **Plex-like desktop streaming app** for movies, series and live TV — built o
 **Xtream Codes API** (plus **M3U** playlists) with **automatic posters** and **key-free IMDb
 ratings**. Native desktop app for **Windows, macOS and Linux** (Tauri 2 + React + Rust).
 
+## 🆕 What's new in 1.5.39
+
+- 🎬 **Films with a wrong container name in the catalogue now play.** "Traumschiff Surprise" was
+  listed as `mp4` while your provider only has it as `mkv` — the request came back empty, so nothing
+  happened. BabyFlix now tries the other usual formats automatically and remembers which one works.
+
 ## 🆕 What's new in 1.5.38
 
 - 📺 **Downloaded series continue by themselves.** At the end of an episode the next **downloaded**
