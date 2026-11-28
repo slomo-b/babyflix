@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.5.40] — 2026-11-28
+
+### Fixed
+- **No downloaded film played (regression from 1.5.37).** While reworking the fallback encoder the
+  whole audio block fell out of the FFmpeg command — the preparation ran without `-c:a`, so the audio
+  was encoded with the muxer's defaults and hls.js rejected the first segment
+  (`bufferAppendingError`), resetting the media source in an endless loop.
+
+  Measured with an affected film in a real WKWebView:
+
+  | preparation | result |
+  |---|---|
+  | without audio flags (1.5.37–1.5.39) | `bufferAppendingError`, `mediaSourceRequiresReset`, nothing plays |
+  | with `-c:a aac -ac 6 -b:a 640k` | appends, seeks, `videoWidth = 1920×1036`, no error |
+
+  Nothing has to be downloaded again.
+
+- **HEVC output is tagged `hvc1`**, which is the sample entry WebKit's MSE expects.
+
+### Changed
+- **Leftover preparation folders are cleaned at startup.** They were only deleted when a session
+  ended normally, so restarts left them behind — 51 GB in the current installation.
+
 ## [1.5.39] — 2026-11-28
 
 ### Fixed

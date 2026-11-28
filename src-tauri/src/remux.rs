@@ -500,6 +500,17 @@ fn stream_codec(list: &Value, idx: usize) -> Option<String> {
 impl Remux {
     pub fn new(root: PathBuf) -> Self {
         let _ = std::fs::create_dir_all(&root);
+        // Session folders are normally removed when a session ends; after a crash
+        // or an app that was quit while preparing, they stay behind (51 GB in one
+        // installation). At construction no session can exist yet, so all of them
+        // are stale.
+        if let Ok(entries) = std::fs::read_dir(&root) {
+            for entry in entries.flatten() {
+                if entry.path().is_dir() {
+                    let _ = std::fs::remove_dir_all(entry.path());
+                }
+            }
+        }
         let bin_dir = root
             .parent()
             .map(|p| p.join("bin"))
@@ -872,6 +883,28 @@ impl Remux {
                 "-pix_fmt",
                 "yuv420p",
             ]);
+        }
+        if audio_copy {
+            cmd.arg("-c:a").arg("copy");
+        } else {
+            // Keep the source layout (up to 5.1) and a bitrate that does not throw
+            // quality away. 7.1 is folded to 5.1 because 8 channels break the
+            // player's audio buffer.
+            let channels = achannels.unwrap_or(2).clamp(1, 6);
+            let rate = match channels {
+                1 => "128k",
+                2 => "320k",
+                _ => "640k",
+            };
+            cmd.arg("-c:a").arg("aac");
+            cmd.arg("-ac").arg(channels.to_string());
+            cmd.arg("-b:a").arg(rate);
+        }
+        // WebKit's MSE only recognises the `hvc1` sample entry; FFmpeg writes
+        // `hev1` by default, which appends fine but never renders (black picture,
+        // spinner). This was the reason HEVC films needed the slow fallback.
+        if matches!(vcodec.as_str(), "hevc" | "h265") {
+            cmd.args(["-tag:v", "hvc1"]);
         }
         cmd.arg("-sn");
         if live {

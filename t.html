@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000;color:#0f0;font:12px monospace">
+<video id="v" muted playsinline style="width:480px;height:270px"></video><pre id="log"></pre>
+<script src="hls.min.js"></script>
+<script>
+const src = new URLSearchParams(location.search).get("src");
+const el = document.getElementById("log"), v = document.getElementById("v");
+const t0 = Date.now(); const L = m => { el.textContent += ((Date.now()-t0)/1000).toFixed(1).padStart(5)+"s  "+m+"\n"; };
+const hls = new Hls({ lowLatencyMode:false, maxBufferLength:30, startPosition:0 });
+hls.on(Hls.Events.ERROR, (_e,d) => L("ERR "+d.type+"/"+d.details+" "+(d.reason||"")));
+hls.attachMedia(v); hls.on(Hls.Events.MEDIA_ATTACHED, () => hls.loadSource(src));
+setTimeout(()=>{ try { v.currentTime = 5; L("seek 5"); } catch(e){ L("seek err"); } }, 5000);
+setTimeout(()=>{ L("videoWidth="+v.videoWidth+" x "+v.videoHeight+" rs="+v.readyState+" err="+(v.error?v.error.code:"-")+" t="+v.currentTime.toFixed(1)); L("DONE"); }, 11000);
+</script></body>

@@ -4,6 +4,14 @@ A **Plex-like desktop streaming app** for movies, series and live TV — built o
 **Xtream Codes API** (plus **M3U** playlists) with **automatic posters** and **key-free IMDb
 ratings**. Native desktop app for **Windows, macOS and Linux** (Tauri 2 + React + Rust).
 
+## 🆕 What's new in 1.5.40
+
+- 🛠 **Downloaded films play again.** A mistake in 1.5.37 dropped the audio settings from the film
+  preparation; the player then rejected the stream and only showed a spinner. Fixed and verified in
+  the real player with an affected film.
+- 🧹 **Disk cleanup:** leftover preparation folders — 51 GB on your installation — are removed when
+  the app starts.
+
 ## 🆕 What's new in 1.5.39
 
 - 🎬 **Films with a wrong container name in the catalogue now play.** "Traumschiff Surprise" was
