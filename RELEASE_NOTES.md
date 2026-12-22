@@ -4,6 +4,12 @@ A **Plex-like desktop streaming app** for movies, series and live TV — built o
 **Xtream Codes API** (plus **M3U** playlists) with **automatic posters** and **key-free IMDb
 ratings**. Native desktop app for **Windows, macOS and Linux** (Tauri 2 + React + Rust).
 
+## 🆕 What's new in 1.5.41
+
+- 🔊 **Sound starts with the picture.** Downloaded films frequently ran silent until you seeked or
+  reloaded. The player now waits until the audio track is buffered before it starts — no more manual
+  nudging.
+
 ## 🆕 What's new in 1.5.40
 
 - 🛠 **Downloaded films play again.** A mistake in 1.5.37 dropped the audio settings from the film

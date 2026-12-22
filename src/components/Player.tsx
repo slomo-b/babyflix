@@ -325,6 +325,41 @@ export function Player() {
 
     const directUrl = playerUrl(current.kind, current.id, current.ext);
 
+    /**
+     * Wiedergabe erst starten, wenn hls.js auch die Tonspur angehaengt hat.
+     *
+     * Ruft man video.play() schon beim loadedmetadata, beginnt WebKit mit Bild
+     * ohne Ton - und bleibt stumm, bis man spult oder neu laedt. Deshalb warten
+     * wir auf BUFFER_APPENDED fuer audio (und video) und starten dann; nach 1,5 s
+     * wird notfalls trotzdem gestartet, damit streams ohne Tonspur nicht haengen.
+     */
+    let audioAppended = false;
+    let videoAppended = false;
+    let playRequested = false;
+    let playTimer: number | null = null;
+    const finishPlay = () => {
+      if (playTimer !== null) {
+        window.clearTimeout(playTimer);
+        playTimer = null;
+      }
+      const p = video.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    };
+    const maybePlay = () => {
+      if (!playRequested) return;
+      if (!hlsRef.current || (audioAppended && videoAppended)) {
+        finishPlay();
+        return;
+      }
+      if (playTimer === null) {
+        playTimer = window.setTimeout(finishPlay, 1500);
+      }
+    };
+    const requestPlay = () => {
+      playRequested = true;
+      maybePlay();
+    };
+
     const setupHls = (src: string, onFatal: () => void, prepared = false) => {
       const hlsOptions = {
         // These panels deliver plain HLS with ~10 s segments and a 12 s target
@@ -376,6 +411,11 @@ export function Player() {
       hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, () => setSubtitleIndex(hls.subtitleTrack));
       hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, () => setAudioIndex(hls.audioTrack));
       hls.on(Hls.Events.LEVEL_SWITCHED, () => setLevelIndex(hls.autoLevelEnabled ? -1 : hls.currentLevel));
+      hls.on(Hls.Events.BUFFER_APPENDED, (_e, data) => {
+        if (data.type === "audio") audioAppended = true;
+        if (data.type === "video") videoAppended = true;
+        maybePlay();
+      });
       let networkRetries = 0;
       let mediaRetries = 0;
       hls.on(Hls.Events.ERROR, (_e, data) => {
@@ -616,8 +656,7 @@ export function Player() {
       }
       // Quelle wirklich anspielen – auch die automatisch nachgeschobene Folge,
       // bei der kein Klick des Nutzers mehr kommt.
-      const started = video.play();
-      if (started && typeof started.catch === "function") started.catch(() => {});
+      requestPlay();
     };
     const onTime = () => {
       // Der Remux-Stream trägt seine eigene Zeitachse; die Filmzeit ergibt sich
@@ -695,11 +734,11 @@ export function Player() {
     video.addEventListener("timeupdate", onTime);
     video.addEventListener("ended", onEnded);
     video.addEventListener("error", onErr);
-    const p = video.play();
-    if (p && typeof p.catch === "function") p.catch(() => {});
+    requestPlay();
     return () => {
       cancelled = true;
       if (endTimer !== null) window.clearTimeout(endTimer);
+      if (playTimer !== null) window.clearTimeout(playTimer);
       video.removeEventListener("loadedmetadata", onLoaded);
       video.removeEventListener("timeupdate", onTime);
       video.removeEventListener("ended", onEnded);

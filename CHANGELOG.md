@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.5.41] — 2026-12-22
+
+### Fixed
+- **Downloaded films often played without sound until you seeked or reloaded.** The player called
+  `video.play()` at `loadedmetadata`, before hls.js had appended the audio track. WebKit then starts
+  video-only and stays silent until a seek or reload rebuilds the audio pipeline.
+
+  Playback now starts once **both** the video and the audio buffer have been appended (with a 1.5 s
+  timeout so video-only streams still start). Applies to downloads and streaming alike.
+
 ## [1.5.40] — 2026-11-28
 
 ### Fixed
