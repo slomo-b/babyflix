@@ -1,9 +1,11 @@
-import { Play } from "lucide-react";
+import { useState } from "react";
+import { Download, Play } from "lucide-react";
 import { imgUrl, MediaItem } from "../lib/api";
 import { RatingBadge } from "./RatingBadge";
 import { asRating, initials, initialsColor } from "../lib/format";
 import { useT } from "../lib/i18n";
 import { useStore } from "../lib/store";
+import { SeriesDownloadDialog } from "./SeriesDownloadDialog";
 
 function Placeholder({ name }: { name: string }) {
   return (
@@ -22,13 +24,19 @@ export function MediaCard({
   ratingOverride,
   onClick,
   badge,
+  allowDownload = true,
 }: {
   item: MediaItem;
   width?: number | string;
   ratingOverride?: number | null;
   onClick?: () => void;
   badge?: string;
+  /** Serien-Karten zeigen einen Download-Knopf (Staffel-Auswahl). */
+  allowDownload?: boolean;
 }) {
+  const t = useT();
+  const [dlOpen, setDlOpen] = useState(false);
+  const showDownload = allowDownload && item.kind === "series";
   const cover = imgUrl(item.cover);
   // `ratingOverride` kommt aus der IMDb-Anreicherung; der Panel-Wert ist bei
   // manchen Panels das Jahr und darf deshalb nicht als Stern erscheinen.
@@ -70,9 +78,26 @@ export function MediaCard({
           </div>
         )}
         {badge && (
-          <div className="absolute right-2 top-2 rounded-md bg-black/65 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white/90 backdrop-blur">
+          <div
+            className={`absolute top-2 rounded-md bg-black/65 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white/90 backdrop-blur ${
+              showDownload ? "right-10" : "right-2"
+            }`}
+          >
             {badge}
           </div>
+        )}
+
+        {showDownload && (
+          <button
+            className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-lg bg-black/65 text-white/90 backdrop-blur transition hover:bg-black/90 hover:text-white"
+            title={t("detail.download")}
+            onClick={(e) => {
+              e.stopPropagation();
+              setDlOpen(true);
+            }}
+          >
+            <Download size={14} />
+          </button>
         )}
 
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-2.5">
@@ -101,6 +126,15 @@ export function MediaCard({
           </span>
         </div>
       </div>
+
+      {dlOpen && (
+        <SeriesDownloadDialog
+          seriesId={item.id}
+          title={item.name}
+          poster={item.cover ?? null}
+          onClose={() => setDlOpen(false)}
+        />
+      )}
     </div>
   );
 }

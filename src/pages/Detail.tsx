@@ -7,6 +7,7 @@ import { useStore } from "../lib/store";
 import { asRating, fmtDuration, fmtTimeClock, fmtVotes, initials, initialsColor, yearOf } from "../lib/format";
 import { useT } from "../lib/i18n";
 import { Select } from "../components/Select";
+import { SeriesDownloadDialog } from "../components/SeriesDownloadDialog";
 
 export default function Detail({ kind }: { kind: "movie" | "series" }) {
   const t = useT();
@@ -16,6 +17,8 @@ export default function Detail({ kind }: { kind: "movie" | "series" }) {
   const favorites = useStore((s) => s.favorites);
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const [seasonIdx, setSeasonIdx] = useState(0);
+  const [dlOpen, setDlOpen] = useState(false);
+  const [seasonBusy, setSeasonBusy] = useState(false);
   const [resumeBanner, setResumeBanner] = useState(false);
   /** Timer für das automatische Fortsetzen – muss bei manuellem Start gestoppt werden. */
   const autoResumeTimer = useRef<number | null>(null);
@@ -47,6 +50,37 @@ export default function Detail({ kind }: { kind: "movie" | "series" }) {
       .download(body)
       .catch(() => undefined)
       .finally(() => void qc.invalidateQueries({ queryKey: ["downloads"] }));
+  };
+
+  /** Alle fehlenden Folgen einer Staffel in die Warteschlange legen. */
+  const downloadSeason = async (eps: (Episode & { season: number })[]) => {
+    const missing = eps.filter((e) => !dlById.get(`series-${e.id}`));
+    if (!missing.length) return;
+    setSeasonBusy(true);
+    try {
+      for (let i = 0; i < missing.length; i += 8) {
+        await Promise.all(
+          missing.slice(i, i + 8).map((ep) =>
+            api
+              .download({
+                kind: "series",
+                id: ep.id,
+                title: item?.name ?? "",
+                subtitle: `S${ep.season} · E${ep.num} – ${ep.title}`,
+                poster: item?.cover ?? undefined,
+                series_id: item?.id,
+                season: ep.season,
+                episode: ep.num,
+                ext: ep.extension,
+              })
+              .catch(() => undefined)
+          )
+        );
+      }
+      await qc.invalidateQueries({ queryKey: ["downloads"] });
+    } finally {
+      setSeasonBusy(false);
+    }
   };
 
   const data = query.data;
@@ -592,16 +626,40 @@ export default function Detail({ kind }: { kind: "movie" | "series" }) {
                     </span>
                   )}
                 </div>
-                <Select
-                  value={String(seasonIdx)}
-                  onChange={(v) => setSeasonIdx(Number(v))}
-                  ariaLabel={t("detail.episodes")}
-                  className="w-48"
-                  options={seasons.map((s, i) => ({
-                    value: String(i),
-                    label: t("detail.season", { n: s.number }),
-                  }))}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    className="btn btn-ghost py-2"
+                    disabled={seasonBusy || activeEpisodes.length === 0}
+                    onClick={() =>
+                      void downloadSeason(
+                        activeEpisodes.map((e) => ({
+                          ...e,
+                          season: activeSeason?.number ?? 1,
+                        }))
+                      )
+                    }
+                  >
+                    {seasonBusy ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <Download size={15} />
+                    )}
+                    {t("detail.downloadSeason")}
+                  </button>
+                  <button className="btn btn-ghost py-2" onClick={() => setDlOpen(true)}>
+                    <Download size={15} /> {t("detail.downloadAllSeasons")}
+                  </button>
+                  <Select
+                    value={String(seasonIdx)}
+                    onChange={(v) => setSeasonIdx(Number(v))}
+                    ariaLabel={t("detail.episodes")}
+                    className="w-48"
+                    options={seasons.map((s, i) => ({
+                      value: String(i),
+                      label: t("detail.season", { n: s.number }),
+                    }))}
+                  />
+                </div>
               </div>
 
               <div className="space-y-2.5">
@@ -704,6 +762,15 @@ export default function Detail({ kind }: { kind: "movie" | "series" }) {
                   </div>
                 )}
               </div>
+          {dlOpen && item && (
+            <SeriesDownloadDialog
+              seriesId={item.id}
+              title={item.name}
+              poster={item.cover ?? null}
+              initialSeason={activeSeason?.number}
+              onClose={() => setDlOpen(false)}
+            />
+          )}
             </div>
           )}
         </div>

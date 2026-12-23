@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.42] — 2026-12-23
+
+### Added
+- **Download whole seasons from anywhere.** Every series card — on the series page, in search results
+  and in the home rows — now has a download button in its top-right corner. It opens a picker:
+
+  - all seasons with their episode count; seasons that already have episodes show how many are
+    saved, complete seasons are marked as such,
+  - choose one or several seasons (or "All seasons") and start — only missing episodes are queued,
+  - the series detail page now offers **"Download season"** (current season) and **"All seasons…"**
+    (the same picker, with the current season preselected).
+
 ## [1.5.41] — 2026-12-22
 
 ### Fixed

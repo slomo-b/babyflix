@@ -4,6 +4,12 @@ A **Plex-like desktop streaming app** for movies, series and live TV — built o
 **Xtream Codes API** (plus **M3U** playlists) with **automatic posters** and **key-free IMDb
 ratings**. Native desktop app for **Windows, macOS and Linux** (Tauri 2 + React + Rust).
 
+## 🆕 What's new in 1.5.42
+
+- ⬇️ **Download whole seasons from anywhere:** every series card (series page, search, home) now has a
+  download button that opens a picker — choose one or more seasons (or all) and only missing episodes
+  are queued. On the detail page there is "Download season" for the current one and "All seasons…".
+
 ## 🆕 What's new in 1.5.41
 
 - 🔊 **Sound starts with the picture.** Downloaded films frequently ran silent until you seeked or
