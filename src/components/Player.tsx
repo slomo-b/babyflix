@@ -123,6 +123,19 @@ export function Player() {
 
   // track selection
   const [tracksOpen, setTracksOpen] = useState(false);
+  const videoAspect = useStore((s) => s.videoAspect);
+  const setVideoAspect = useStore((s) => s.setVideoAspect);
+  /** Waagerechte Korrektur fuer ein erzwungenes Seitenverhaeltnis (verzogene Filme). */
+  const [scaleX, setScaleX] = useState(1);
+  const ASPECTS: { key: string; label: string; ratio?: number }[] = [
+    { key: "original", label: t("player.aspectOriginal") },
+    { key: "16:9", label: "16:9", ratio: 16 / 9 },
+    { key: "4:3", label: "4:3", ratio: 4 / 3 },
+    { key: "2.39", label: "2.39:1", ratio: 2.39 },
+    { key: "fill", label: t("player.aspectFill") },
+    { key: "zoom", label: t("player.aspectZoom") },
+  ];
+  const forcedRatio = ASPECTS.find((a) => a.key === videoAspect)?.ratio;
   const [audioTracks, setAudioTracks] = useState<TrackInfo[]>([]);
   const [audioIndex, setAudioIndex] = useState(-1);
   const [subtitleTracks, setSubtitleTracks] = useState<TrackInfo[]>([]);
@@ -214,6 +227,30 @@ export function Player() {
   const flashTimer = useRef<number | null>(null);
 
   const streamKey = current ? `${current.kind}:${current.id}` : "";
+
+  // Erzwungenes Seitenverhaeltnis: das Video bleibt object-contain, wir stauchen/
+  // strecken es waagerecht um das Verhaeltnis Ziel/Bild. So wird z. B. eine
+  // anamorphe Aufnahme (2:1) auf 16:9 korrigiert, ohne den Bildausschnitt zu
+  // beschneiden.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const apply = () => {
+      if (!forcedRatio || !v.videoWidth || !v.videoHeight) {
+        setScaleX(1);
+        return;
+      }
+      const k = forcedRatio / (v.videoWidth / v.videoHeight);
+      setScaleX(Number.isFinite(k) && k > 0 ? k : 1);
+    };
+    apply();
+    v.addEventListener("loadedmetadata", apply);
+    v.addEventListener("resize", apply);
+    return () => {
+      v.removeEventListener("loadedmetadata", apply);
+      v.removeEventListener("resize", apply);
+    };
+  }, [forcedRatio, streamKey]);
 
   const cleanup = useCallback(() => {
     hlsRef.current?.destroy();
@@ -1365,7 +1402,10 @@ export function Player() {
     >
       <video
         ref={videoRef}
-        className="h-full w-full bg-black object-contain"
+        className={`h-full w-full bg-black ${
+          videoAspect === "zoom" ? "object-cover" : videoAspect === "fill" ? "object-fill" : "object-contain"
+        }`}
+        style={scaleX !== 1 ? { transform: `scaleX(${scaleX})` } : undefined}
         onDoubleClick={(e) => {
           if (current.kind === "live") return;
           const r = e.currentTarget.getBoundingClientRect();
@@ -1537,6 +1577,24 @@ export function Player() {
               ))}
             </TrackGroup>
           )}
+
+          <TrackGroup title={t("player.aspect")}>
+            <div className="flex flex-wrap gap-1 px-1">
+              {ASPECTS.map((a) => (
+                <button
+                  key={a.key}
+                  onClick={() => setVideoAspect(a.key)}
+                  className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${
+                    videoAspect === a.key
+                      ? "bg-[var(--accent)]/30 text-white"
+                      : "bg-white/5 text-white/75 hover:bg-white/15"
+                  }`}
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </TrackGroup>
 
           {!isLive && (
             <TrackGroup title={t("player.speed")}>

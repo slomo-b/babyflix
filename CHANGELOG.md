@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.5.43] — 2026-12-26
+
+### Added
+- **Picture format can be chosen manually.** In the player's track panel there is a new
+  **Picture format** group: *Original*, *16:9*, *4:3*, *2.39:1*, *Stretch* and *Zoom*. The choice is
+  remembered across sessions.
+
+  This fixes films that look stretched: anamorphic sources (e.g. the 4K episodes of *Ragnarök* are
+  stored as 3840×1920 with a pixel ratio of 8:9, i.e. actually 16:9) lose their pixel ratio when the
+  preparation copies them into a transport stream — hls.js only knows the ratio if it is inside the
+  video stream itself. Forcing a format scales the picture horizontally to the target ratio and keeps
+  the whole frame.
+
 ## [1.5.42] — 2026-12-23
 
 ### Added

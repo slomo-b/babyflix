@@ -115,10 +115,13 @@ interface AppStore {
 
   /** Sprachpräfix für den Startseiten-Banner ("" = alle Sprachen). */
   heroLang: string;
+  /** Bildformat im Player: original | 16:9 | 4:3 | 2.39 | fill | zoom */
+  videoAspect: string;
   /** Letzter Suchbegriff - die Suchseite startet damit, statt leer zu sein. */
   lastSearch: string;
   setLastSearch: (v: string) => void;
   setHeroLang: (v: string) => void;
+  setVideoAspect: (v: string) => void;
 
   /** Remembered login, so the user stays signed in until the account is removed. */
   savedLogin: SavedLogin | null;
@@ -173,8 +176,10 @@ export const useStore = create<AppStore>()(
       setCategorySidebarOpen: (v) => set({ categorySidebarOpen: v }),
 
       heroLang: "",
+      videoAspect: "original",
       lastSearch: "",
       setHeroLang: (v) => set({ heroLang: v }),
+      setVideoAspect: (v) => set({ videoAspect: v }),
       setLastSearch: (v) => set({ lastSearch: v }),
 
       savedLogin: null,
@@ -198,6 +203,7 @@ export const useStore = create<AppStore>()(
         hideAdult: s.hideAdult,
         categorySidebarOpen: s.categorySidebarOpen,
         heroLang: s.heroLang,
+        videoAspect: s.videoAspect,
         lastSearch: s.lastSearch,
         savedLogin: s.savedLogin,
       }),

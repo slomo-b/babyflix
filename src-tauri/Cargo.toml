@@ -1,6 +1,6 @@
 [package]
 name = "babyflix"
-version = "1.5.42"
+version = "1.5.43"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"

@@ -4,6 +4,12 @@ A **Plex-like desktop streaming app** for movies, series and live TV — built o
 **Xtream Codes API** (plus **M3U** playlists) with **automatic posters** and **key-free IMDb
 ratings**. Native desktop app for **Windows, macOS and Linux** (Tauri 2 + React + Rust).
 
+## 🆕 What's new in 1.5.43
+
+- 🖼 **Choose the picture format yourself.** In the player's track panel a new group offers Original,
+  16:9, 4:3, 2.39:1, Stretch and Zoom — remembered for next time. That fixes films that look stretched
+  (anamorphic sources such as the 4K episodes of *Ragnarök*).
+
 ## 🆕 What's new in 1.5.42
 
 - ⬇️ **Download whole seasons from anywhere:** every series card (series page, search, home) now has a
