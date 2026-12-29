@@ -70,16 +70,23 @@ jobs:
         # GStreamer directory. The full -bad set must not be bundled: plugins
         # like msdk, cuda, frei0r or vulkan crash or stall WebKitGTK's sandboxed
         # plugin scanner, leaving the app stuck on its loading splash while the
-        # scanner retries. Bundle base+good (the plugins that always shipped)
-        # plus exactly the two files for codec support.
+        # scanner retries. Bundle every plugin that was already in the GStreamer
+        # directory before the codec packages were installed (core, base, good
+        # - including coreelements, opengl, pango, ximagesink, ...), minus the
+        # -bad/-libav bulk, plus exactly the two files for codec support.
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           PLUGINS=/usr/lib/x86_64-linux-gnu/gstreamer-1.0
           CURATED="$RUNNER_TEMP/gst-plugins"
+          EXCLUDE="$RUNNER_TEMP/gst-excluded-plugins.txt"
           mkdir -p "$CURATED"
-          dpkg -L gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-            | grep -E '^/usr/lib/.*/gstreamer-1\.0/.*\.so$' \
-            | while read -r f; do ln -sf "$f" "$CURATED/$(basename "$f")"; done
+          dpkg -L gstreamer1.0-plugins-bad gstreamer1.0-libav \
+            | grep -E '^/usr/lib/.*/gstreamer-1\.0/.*\.so$' | sort > "$EXCLUDE"
+          for f in "$PLUGINS"/*.so; do
+            if ! grep -qxF "$f" "$EXCLUDE"; then
+              ln -sf "$f" "$CURATED/$(basename "$f")"
+            fi
+          done
           ln -sf "$PLUGINS/libgstlibav.so" "$CURATED/libgstlibav.so"
           ln -sf "$PLUGINS/libgstvideoparsersbad.so" "$CURATED/libgstvideoparsersbad.so"
           echo "Curated GStreamer plugins: $(ls "$CURATED" | wc -l)"
@@ -124,7 +131,7 @@ jobs:
           CHECK_DIR="$(mktemp -d)"
           (cd "$CHECK_DIR" && "$APPIMAGE" --appimage-extract > /dev/null)
           PLUGINS="$CHECK_DIR/squashfs-root/usr/lib/gstreamer-1.0"
-          for plugin in libgstlibav.so libgstvideoparsersbad.so libgstisomp4.so libgstpulseaudio.so libgstaudioparsers.so; do
+          for plugin in libgstlibav.so libgstvideoparsersbad.so libgstisomp4.so libgstpulseaudio.so libgstaudioparsers.so libgstcoreelements.so libgstplayback.so libgstopengl.so; do
             if [ ! -f "$PLUGINS/$plugin" ]; then
               echo "::error::AppImage is missing the bundled GStreamer plugin $plugin"
               exit 1
@@ -137,8 +144,8 @@ jobs:
             fi
           done
           COUNT=$(ls "$PLUGINS" | wc -l)
-          if [ "$COUNT" -gt 130 ]; then
-            echo "::error::unexpectedly many GStreamer plugins bundled ($COUNT)"
+          if [ "$COUNT" -lt 108 ] || [ "$COUNT" -gt 130 ]; then
+            echo "::error::unexpected GStreamer plugin count bundled ($COUNT, expected about 108)"
             exit 1
           fi
           echo "Bundled GStreamer plugins verified: $COUNT plugins"
