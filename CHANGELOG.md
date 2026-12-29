@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.5.45] — 2026-12-29
+
+### Fixed (Linux)
+- **The Linux AppImage starts normally again.** 1.5.44 bundled the complete GStreamer
+  "bad"/"ugly" plugin sets. Plugins such as Intel Media SDK (`msdk`), CUDA, frei0r, vulkan and
+  LADSPA crash or stall WebKitGTK's sandboxed GStreamer plugin scanner on machines without that
+  hardware (measured on Omarchy/Arch), so the app stayed on *"BabyFlix wird geladen…"*. The
+  AppImage now bundles only the proven GStreamer **base + good** plugins plus
+  `libgstlibav.so` (H.264/HEVC/AAC/AC-3/DTS decoders) and `libgstvideoparsersbad.so` (H.26x
+  parsers). On Omarchy the webview now reports H.264, HEVC, AAC, AC-3/E-AC-3 as supported and
+  plays the remuxed stream.
+- **Release publishing without partial `latest.json`:** the workflow uploads all artifacts to a
+  **draft release** and a final `publish` job verifies that `latest.json` lists every platform
+  before it makes the release latest (with `RELEASE_NOTES.md`). The updater no longer fails with
+  *"None of the fallback platforms … were found"* while other platforms are still building, and
+  the release includes the Linux verification that the codec plugins are present (and the
+  scanner-breaking plugins are absent).
+
 ## [1.5.44] — 2026-12-29
 
 ### Fixed (Linux)

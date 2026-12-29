@@ -241,9 +241,10 @@ sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugin
   Silicon) and Linux**, signs the updater artifacts and **publishes a GitHub Release**. All
   matrix jobs upload into a **draft release**; a final `publish` job checks that `latest.json`
   contains every platform and only then publishes the release (with `RELEASE_NOTES.md`) as
-  latest. On Linux it installs the GStreamer codec plugins before bundling and verifies afterwards
-  that the AppImage contains `libgstlibav.so`, `libgstvideoparsersbad.so`, `libgstisomp4.so` and
-  `libgstpulseaudio.so`.
+  latest. On Linux it installs the GStreamer codec packages before bundling, curates the bundled
+  plugin set to base/good plus `libgstlibav.so` and `libgstvideoparsersbad.so` (the full `-bad`
+  set stalls WebKitGTK's plugin scanner), and verifies afterwards that the AppImage contains the
+  codec plugins and none of the problematic ones.
 
 Cut a release:
 

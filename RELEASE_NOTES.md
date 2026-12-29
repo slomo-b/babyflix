@@ -4,6 +4,15 @@ A **Plex-like desktop streaming app** for movies, series and live TV — built o
 **Xtream Codes API** (plus **M3U** playlists) with **automatic posters** and **key-free IMDb
 ratings**. Native desktop app for **Windows, macOS and Linux** (Tauri 2 + React + Rust).
 
+## 🆕 What's new in 1.5.45
+
+- 🐧 **Linux AppImage fixed for real.** 1.5.44 shipped the full GStreamer "bad" plugin set; some
+  of those plugins stall WebKitGTK's plugin scanner, so the app got stuck on the loading splash.
+  The AppImage now bundles only the base/good plugins plus the libav decoders and the H.26x
+  parsers — it starts normally and plays on Omarchy/Arch, Ubuntu, Fedora and friends.
+- 📦 **Complete updates only.** All build jobs upload to a draft release; the release becomes
+  "latest" only after every platform and `latest.json` are complete and verified.
+
 ## 🆕 What's new in 1.5.44
 
 - 🐧 **Linux playback fixed.** The AppImage now bundles the GStreamer decoders (H.264, HEVC, AAC,

@@ -55,17 +55,36 @@ jobs:
           key: ${{ matrix.platform }}-${{ matrix.target }}
 
       - name: Linux dependencies
-        # gstreamer1.0-libav / -bad / -ugly are what WebKitGTK needs to decode
-        # H.264, HEVC and AAC. They are installed before the build so the
-        # AppImage bundler copies them (with all their libraries) into the
-        # AppImage - without them WebKitGTK reports every codec as unsupported
-        # and nothing plays on Linux.
+        # gstreamer1.0-libav provides the H.264/HEVC/AAC decoders and
+        # gstreamer1.0-plugins-bad the H.26x parsers WebKitGTK needs. They are
+        # installed before the build so the AppImage bundler can copy them
+        # (with all their libraries) into the AppImage - without them WebKitGTK
+        # reports every codec as unsupported and nothing plays on Linux.
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-            gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav
+            gstreamer1.0-plugins-bad gstreamer1.0-libav
+
+      - name: Curate GStreamer plugins for the AppImage (Linux)
+        # Tauri's AppImage bundler copies every plugin from the build host's
+        # GStreamer directory. The full -bad set must not be bundled: plugins
+        # like msdk, cuda, frei0r or vulkan crash or stall WebKitGTK's sandboxed
+        # plugin scanner, leaving the app stuck on its loading splash while the
+        # scanner retries. Bundle base+good (the plugins that always shipped)
+        # plus exactly the two files for codec support.
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          PLUGINS=/usr/lib/x86_64-linux-gnu/gstreamer-1.0
+          CURATED="$RUNNER_TEMP/gst-plugins"
+          mkdir -p "$CURATED"
+          dpkg -L gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            | grep -E '^/usr/lib/.*/gstreamer-1\.0/.*\.so$' \
+            | while read -r f; do ln -sf "$f" "$CURATED/$(basename "$f")"; done
+          ln -sf "$PLUGINS/libgstlibav.so" "$CURATED/libgstlibav.so"
+          ln -sf "$PLUGINS/libgstvideoparsersbad.so" "$CURATED/libgstvideoparsersbad.so"
+          echo "Curated GStreamer plugins: $(ls "$CURATED" | wc -l)"
 
       - name: Install frontend deps
         run: npm ci
@@ -76,6 +95,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Read by linuxdeploy-plugin-gstreamer: only the curated set is bundled.
+          GSTREAMER_PLUGINS_DIR: ${{ runner.temp }}/gst-plugins
         with:
           args: ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
           # The v1.5.3 run died with "other side closed" (the API reset the
@@ -97,19 +118,32 @@ jobs:
       - name: Verify GStreamer codecs are bundled (Linux)
         # Fail the build if a future packaging change drops the decoders again:
         # without them the AppImage installs fine but plays nothing on Linux.
+        # Also make sure the problematic -bad plugins stay out of the bundle.
         if: matrix.platform == 'ubuntu-22.04'
         shell: bash
         run: |
           APPIMAGE="$(realpath "$(ls src-tauri/target/release/bundle/appimage/*.AppImage | head -n 1)")"
           CHECK_DIR="$(mktemp -d)"
           (cd "$CHECK_DIR" && "$APPIMAGE" --appimage-extract > /dev/null)
-          for plugin in libgstlibav.so libgstvideoparsersbad.so libgstisomp4.so libgstpulseaudio.so; do
-            if [ ! -f "$CHECK_DIR/squashfs-root/usr/lib/gstreamer-1.0/$plugin" ]; then
+          PLUGINS="$CHECK_DIR/squashfs-root/usr/lib/gstreamer-1.0"
+          for plugin in libgstlibav.so libgstvideoparsersbad.so libgstisomp4.so libgstpulseaudio.so libgstaudioparsers.so; do
+            if [ ! -f "$PLUGINS/$plugin" ]; then
               echo "::error::AppImage is missing the bundled GStreamer plugin $plugin"
               exit 1
             fi
           done
-          echo "Bundled GStreamer plugins verified: $(ls "$CHECK_DIR/squashfs-root/usr/lib/gstreamer-1.0" | wc -l) plugins"
+          for plugin in libgstmsdk.so libgstcuda.so libgstvulkan.so libgstfrei0r.so libgstladspa.so; do
+            if [ -f "$PLUGINS/$plugin" ]; then
+              echo "::error::AppImage must not bundle $plugin (stalls WebKitGTK's plugin scanner)"
+              exit 1
+            fi
+          done
+          COUNT=$(ls "$PLUGINS" | wc -l)
+          if [ "$COUNT" -gt 130 ]; then
+            echo "::error::unexpectedly many GStreamer plugins bundled ($COUNT)"
+            exit 1
+          fi
+          echo "Bundled GStreamer plugins verified: $COUNT plugins"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
