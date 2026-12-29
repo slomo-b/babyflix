@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { API_BASE, playerUrl } from "../lib/api";
 import { api } from "../lib/api";
+import { linuxCodecsMissing } from "../lib/capabilities";
 import { useStore, PlayNext } from "../lib/store";
 import { fmtTime, fmtTimeClock } from "../lib/format";
 import { useLang, useT } from "../lib/i18n";
@@ -1447,6 +1448,11 @@ export function Player() {
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 px-8 text-center">
           <p className="max-w-md text-sm text-white/80">{t("player.streamError")}</p>
           {errorMsg && <p className="max-w-md break-words text-xs text-white/50">{errorMsg}</p>}
+          {linuxCodecsMissing() && (
+            <p className="max-w-lg rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs leading-relaxed text-amber-200">
+              {t("player.linuxCodecs")}
+            </p>
+          )}
           <div className="flex gap-2">
             <button
               className="btn btn-ghost"

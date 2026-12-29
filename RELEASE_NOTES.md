@@ -4,6 +4,18 @@ A **Plex-like desktop streaming app** for movies, series and live TV — built o
 **Xtream Codes API** (plus **M3U** playlists) with **automatic posters** and **key-free IMDb
 ratings**. Native desktop app for **Windows, macOS and Linux** (Tauri 2 + React + Rust).
 
+## 🆕 What's new in 1.5.44
+
+- 🐧 **Linux playback fixed.** The AppImage now bundles the GStreamer decoders (H.264, HEVC, AAC,
+  AC-3/DTS) that WebKitGTK needs. Before, every codec was reported as unsupported on Linux and
+  nothing played — movies, series and live TV now start on Arch/Omarchy, Ubuntu, Fedora and other
+  distributions.
+- 🛠 **System FFmpeg inside the AppImage.** FFmpeg/FFprobe processes started by the AppImage no longer
+  load the AppImage's older bundled libraries, which broke `/usr/bin/ffmpeg` with a symbol error
+  on Arch/Omarchy.
+- 💡 **Clear hint if codecs are missing:** `.deb`/`.rpm` users get the GStreamer codec packages
+  recommended; if they are still missing, the player shows the exact install command.
+
 ## 🆕 What's new in 1.5.43
 
 - 🖼 **Choose the picture format yourself.** In the player's track panel a new group offers Original,

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "BabyFlix",
-  "version": "1.5.43",
+  "version": "1.5.44",
   "identifier": "com.babyflix.player",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -53,6 +53,20 @@
     "linux": {
       "appimage": {
         "bundleMediaFramework": true
+      },
+      "deb": {
+        "recommends": [
+          "gstreamer1.0-libav",
+          "gstreamer1.0-plugins-bad",
+          "gstreamer1.0-plugins-ugly"
+        ]
+      },
+      "rpm": {
+        "recommends": [
+          "gstreamer1-plugins-bad-free",
+          "gstreamer1-plugins-ugly-free",
+          "gstreamer1-libav"
+        ]
       }
     }
   },

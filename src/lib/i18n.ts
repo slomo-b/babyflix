@@ -329,8 +329,12 @@ const de: Record<string, string> = {
   "player.errUnsupported":
     "Dieser Stream kann nicht abgespielt werden (Format oder Codec wird nicht unterstützt).",
   "player.errCode": "Wiedergabefehler (Code {code}).",
+  "player.linuxCodecs":
+    "Linux: Der Webview fehlen die GStreamer-Codecs für H.264/AAC. Installiere sie (Arch/Omarchy: sudo pacman -S gst-libav gst-plugins-bad, Debian/Ubuntu: sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly) oder nutze die AppImage-Version.",
+  "settings.linuxCodecs":
+    "Linux: Dem System fehlen die GStreamer-Decoder für H.264/AAC – ohne sie kann die Webview nicht abspielen. Arch/Omarchy: sudo pacman -S gst-libav gst-plugins-bad · Debian/Ubuntu: sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly. Die AppImage-Version bringt sie bereits mit.",
   "settings.ffmpegMissing":
-    "FFmpeg wird automatisch eingerichtet (einmaliger Download beim ersten Start). Falls es weiterhin fehlt, prüfe deine Internetverbindung oder installiere es manuell: brew install ffmpeg (macOS), winget install Gyan.FFmpeg (Windows) oder apt install ffmpeg (Linux).",
+    "FFmpeg wird automatisch eingerichtet (einmaliger Download beim ersten Start). Falls es weiterhin fehlt, prüfe deine Internetverbindung oder installiere es manuell: brew install ffmpeg (macOS), winget install Gyan.FFmpeg (Windows), sudo pacman -S ffmpeg (Arch/Omarchy) oder apt install ffmpeg (Debian/Ubuntu).",
   "settings.ffmpegPath": "FFmpeg: {path}",
 
 
@@ -647,8 +651,12 @@ const en: Record<string, string> = {
   "player.streamError": "Stream could not be loaded. The channel/movie may be unavailable right now.",
   "player.errUnsupported": "This stream cannot be played (unsupported format or codec).",
   "player.errCode": "Playback error (code {code}).",
+  "player.linuxCodecs":
+    "Linux: the webview is missing the GStreamer codecs for H.264/AAC. Install them (Arch/Omarchy: sudo pacman -S gst-libav gst-plugins-bad, Debian/Ubuntu: sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly) or use the AppImage build.",
+  "settings.linuxCodecs":
+    "Linux: the system is missing the GStreamer decoders for H.264/AAC – without them the webview cannot play anything. Arch/Omarchy: sudo pacman -S gst-libav gst-plugins-bad · Debian/Ubuntu: sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly. The AppImage build ships them already.",
   "settings.ffmpegMissing":
-    "FFmpeg is being set up automatically (one-time download on first start). If it stays missing, check your internet connection or install it manually: brew install ffmpeg (macOS), winget install Gyan.FFmpeg (Windows) or apt install ffmpeg (Linux).",
+    "FFmpeg is being set up automatically (one-time download on first start). If it stays missing, check your internet connection or install it manually: brew install ffmpeg (macOS), winget install Gyan.FFmpeg (Windows), sudo pacman -S ffmpeg (Arch/Omarchy) or apt install ffmpeg (Debian/Ubuntu).",
   "settings.ffmpegPath": "FFmpeg: {path}",
 
 

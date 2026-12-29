@@ -60,6 +60,7 @@ If you prefer a system install (or the auto-download failed, e.g. offline):
 brew install ffmpeg                      # macOS (Homebrew) — restart the app afterwards
 winget install Gyan.FFmpeg               # Windows
 sudo apt install ffmpeg                  # Linux (Debian/Ubuntu)
+sudo pacman -S ffmpeg                    # Linux (Arch/Omarchy)
 ```
 
 > **macOS:** an app started from Finder does **not** inherit your shell `PATH`, so Homebrew's
@@ -197,17 +198,50 @@ Output under `src-tauri/target/**/release/bundle/macos/BabyFlix.app` and
 > notarization). Windows and Linux auto-update work without an OS code-signing certificate.
 
 ### Linux
+
+**Playback needs GStreamer codecs.** On Linux the webview is WebKitGTK, which decodes
+H.264/HEVC/AAC through GStreamer. Without `gst-libav` and `gst-plugins-bad` WebKitGTK reports
+*every* codec as unsupported and nothing plays (the player then shows a hint).
+
+- The **AppImage** bundles the needed GStreamer plugins and their libraries in CI — nothing to
+  install. On Arch/Omarchy you can run it directly (`chmod +x BabyFlix_*.AppImage`) or integrate
+  it with your launcher.
+- The **.deb/.rpm** and a dev build use the system WebKitGTK/GStreamer. Install the decoder
+  packages via the package manager (see below); the .deb/.rpm list them as *Recommends*.
+
+Build on Debian/Ubuntu:
 ```bash
-sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
+  gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly
 npm install && npm run tauri build
 ```
+
+Build on Arch / Omarchy:
+```bash
+sudo pacman -S --needed webkit2gtk-4.1 libayatana-appindicator librsvg patchelf \
+  gst-libav gst-plugins-bad gst-plugins-ugly
+npm install && npm run tauri build
+```
+
+For playback only (AppImage not used), the runtime packages are:
+```bash
+sudo pacman -S gst-libav gst-plugins-bad gst-plugins-ugly    # Arch / Omarchy
+sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly  # Debian/Ubuntu
+```
+
+> **AppImage note:** system programs started by the app (`ffmpeg`, `ffprobe`, `xdg-open`) are
+> launched with the AppImage's bundled library paths removed from their environment, so the
+> distro's own binaries keep working instead of loading the AppImage's older libraries.
 
 ## CI / CD
 
 - **`.github/workflows/ci.yml`** — on push/PR to `main`: frontend typecheck + build and
   `cargo check` on Linux (fast feedback).
 - **`.github/workflows/release.yml`** — on a `v*` tag: builds **Windows, macOS (Intel + Apple
-  Silicon) and Linux**, signs the updater artifacts and **publishes a GitHub Release**.
+  Silicon) and Linux**, signs the updater artifacts and **publishes a GitHub Release**. On Linux
+  it installs the GStreamer codec plugins before bundling and verifies afterwards that the
+  AppImage contains `libgstlibav.so`, `libgstvideoparsersbad.so`, `libgstisomp4.so` and
+  `libgstpulseaudio.so`.
 
 Cut a release:
 

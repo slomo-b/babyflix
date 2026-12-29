@@ -169,6 +169,20 @@ export function cachedCapabilities(): CapabilitiesReport | null {
   return cached;
 }
 
+/**
+ * Fehlen der Linux-Webview (WebKitGTK) die GStreamer-Decoder für H.264/AAC?
+ *
+ * Ohne `gst-libav` / `gst-plugins-bad` meldet WebKitGTK jeden Codec als nicht
+ * unterstützt - auf Linux spielt dann gar nichts. Die AppImage-Version bringt
+ * die Plugins mit; bei System-Builds (deb/rpm/dev) müssen sie installiert sein.
+ */
+export function linuxCodecsMissing(report?: CapabilitiesReport | null): boolean {
+  if (typeof navigator === "undefined" || !/Linux/.test(navigator.userAgent)) return false;
+  const c = report === undefined ? cachedCapabilities() : report;
+  if (!c) return false;
+  return c.video?.h264?.mse === false || c.audio?.aac?.mse === false;
+}
+
 let reported = false;
 
 /** Probe ausführen und einmalig ans Backend melden. Fehler sind hier egal. */

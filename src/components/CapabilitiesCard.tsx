@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 import type { CapabilitiesReport, CodecCapability, RemuxDecision } from "../lib/api";
+import { linuxCodecsMissing } from "../lib/capabilities";
 import { useT } from "../lib/i18n";
 
 /** Codec badge: green = usable, red = not usable, grey = no statement possible. */
@@ -91,6 +92,12 @@ export function CapabilitiesCard({
             ))}
           </Row>
         </>
+      )}
+
+      {linuxCodecsMissing(caps) && (
+        <p className="mt-3 rounded-lg border border-rose-400/40 bg-rose-400/10 px-3 py-2 text-[11px] leading-relaxed text-rose-200">
+          {t("settings.linuxCodecs")}
+        </p>
       )}
 
       <Row label={t("settings.lastPlayback")}>

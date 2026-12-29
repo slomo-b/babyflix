@@ -91,13 +91,83 @@ fn log_file() -> Stdio {
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// Remove the AppImage's bundled library/tool paths from the environment of a
+/// child process.
+///
+/// The AppImage's AppRun hook prepends the AppImage's own `usr/lib` directories
+/// to `LD_LIBRARY_PATH` (and `PATH` / `XDG_DATA_DIRS`). System programs started
+/// from the app - `ffmpeg`, `ffprobe`, `xdg-open` - then pick up the bundled
+/// (older, Ubuntu 22.04) libraries instead of the distribution's own ones and
+/// die with "symbol lookup error". Measured on Omarchy/Arch: `/usr/bin/ffmpeg`
+/// loaded the bundled `libcurl`/`nghttp2` and could not start at all, so no
+/// movie or series played. Keep whatever the user had outside the bundle.
+#[cfg(target_os = "linux")]
+fn strip_appimage_paths(raw: &std::ffi::OsStr, appdir: Option<&Path>) -> Option<std::ffi::OsString> {
+    let in_bundle = |p: &Path| {
+        p.to_string_lossy().contains("/.mount_") || appdir.is_some_and(|a| p.starts_with(a))
+    };
+    let kept: Vec<PathBuf> = std::env::split_paths(raw)
+        .filter(|p| !p.as_os_str().is_empty() && !in_bundle(p))
+        .collect();
+    if kept.is_empty() {
+        None
+    } else {
+        std::env::join_paths(kept).ok()
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn clean_appimage_env(cmd: &mut Command) {
+    let appdir = std::env::var_os("APPDIR").map(PathBuf::from);
+    for var in ["LD_LIBRARY_PATH", "PATH", "XDG_DATA_DIRS"] {
+        let Some(raw) = std::env::var_os(var) else { continue };
+        match strip_appimage_paths(&raw, appdir.as_deref()) {
+            Some(joined) => {
+                cmd.env(var, joined);
+            }
+            None => {
+                cmd.env_remove(var);
+            }
+        }
+    }
+    for var in [
+        "APPDIR",
+        "APPIMAGE",
+        "ARGV0",
+        "OWD",
+        "GST_PLUGIN_PATH",
+        "GST_PLUGIN_PATH_1_0",
+        "GST_PLUGIN_SYSTEM_PATH",
+        "GST_PLUGIN_SYSTEM_PATH_1_0",
+        "GST_PLUGIN_SCANNER",
+        "GST_PLUGIN_SCANNER_1_0",
+        "GST_PTP_HELPER",
+        "GST_PTP_HELPER_1_0",
+        "GST_REGISTRY_REUSE_PLUGIN_SCANNER",
+        "GTK_DATA_PREFIX",
+        "GTK_EXE_PREFIX",
+        "GTK_PATH",
+        "GTK_IM_MODULE_FILE",
+        "GDK_PIXBUF_MODULE_FILE",
+        "GSETTINGS_SCHEMA_DIR",
+        "GIO_MODULE_DIR",
+        "GI_TYPELIB_PATH",
+    ] {
+        cmd.env_remove(var);
+    }
+}
+
+/// Prepare a child process: no console window on Windows, no AppImage paths in
+/// the environment on Linux.
 pub(crate) fn hidden(cmd: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    clean_appimage_env(cmd);
+    #[cfg(not(any(windows, target_os = "linux")))]
     let _ = cmd;
 }
 
@@ -308,7 +378,10 @@ fn on_path(name: &str) -> Option<PathBuf> {
     #[cfg(not(windows))]
     const FINDER: &str = "which";
 
-    let out = Command::new(FINDER).arg(name).output().ok()?;
+    let mut cmd = Command::new(FINDER);
+    cmd.arg(name);
+    hidden(&mut cmd);
+    let out = cmd.output().ok()?;
     if !out.status.success() {
         return None;
     }
@@ -1185,6 +1258,28 @@ mod tests {
             (true, false)
         );
         assert!(!hls_js_compatible_audio(Some("eac3")));
+    }
+
+    /// System programs started from the AppImage must not inherit the bundled
+    /// library paths, or the distro's ffmpeg/ffprobe dies with a symbol error.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn appimage_paths_are_removed_from_child_environment() {
+        use std::ffi::OsStr;
+        use std::path::Path;
+        let raw = OsStr::new("/tmp/.mount_BabyFl123/usr/lib:/usr/lib:/home/u/lib:/tmp/.mount_BabyFl123/bin");
+        let kept = super::strip_appimage_paths(raw, Some(Path::new("/tmp/.mount_BabyFl123"))).unwrap();
+        assert_eq!(kept.to_string_lossy(), "/usr/lib:/home/u/lib");
+        // Extracted AppDir: the path is recognised via APPDIR even without ".mount_".
+        let raw = OsStr::new("/opt/BabyFlix/usr/lib:/usr/lib");
+        let kept = super::strip_appimage_paths(raw, Some(Path::new("/opt/BabyFlix"))).unwrap();
+        assert_eq!(kept.to_string_lossy(), "/usr/lib");
+        // Nothing left: the variable has to be removed, not set to "".
+        assert!(super::strip_appimage_paths(
+            OsStr::new("/tmp/.mount_X/lib"),
+            Some(Path::new("/tmp/.mount_X"))
+        )
+        .is_none());
     }
 
     /// 7.1 (8 channels) kills WebKit's audio SourceBuffer; 5.1 (6) is fine, so

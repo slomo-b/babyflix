@@ -752,8 +752,11 @@ pub fn open_folder(path: &Path) -> Result<()> {
     let cmd = "explorer";
     #[cfg(all(unix, not(target_os = "macos")))]
     let cmd = "xdg-open";
-    std::process::Command::new(cmd)
-        .arg(path)
+    let mut child = std::process::Command::new(cmd);
+    child.arg(path);
+    // The AppImage's bundled libraries must not leak into the system file manager.
+    crate::remux::hidden(&mut child);
+    child
         .spawn()
         .map(|_| ())
         .map_err(|e| anyhow!("{e}"))

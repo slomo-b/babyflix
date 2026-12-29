@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.5.44] — 2026-12-29
+
+### Fixed (Linux)
+- **Linux playback works out of the box.** On Linux the webview is WebKitGTK, which decodes
+  H.264/HEVC/AAC through GStreamer. The release AppImage only bundled the GStreamer base/good
+  plugins — no H.264 or AAC decoder — so WebKitGTK reported *every* codec as unsupported and no
+  movie, series or live channel could play. The Linux build now installs `gstreamer1.0-libav`,
+  `gstreamer1.0-plugins-bad` and `gstreamer1.0-plugins-ugly` before bundling, so the AppImage ships
+  the decoders and parsers (`avdec_h264`, `avdec_aac`, `h264parse`, `qtdemux`, `pulsesink`, …).
+  The release workflow verifies the plugins are present in the finished AppImage.
+- **System FFmpeg works inside the AppImage.** Child processes (`ffmpeg`, `ffprobe`, `xdg-open`)
+  no longer inherit the AppImage's bundled `LD_LIBRARY_PATH`/`PATH` entries. On Arch/Omarchy the
+  system `/usr/bin/ffmpeg` previously died with `symbol lookup error` (bundled Ubuntu `libcurl`/
+  `nghttp2`), so preparing any stream failed. The AppImage now cleans those paths for its child
+  processes.
+- **Deb/RPM and dev builds:** `gstreamer1.0-libav`, `gstreamer1.0-plugins-bad` and
+  `gstreamer1.0-plugins-ugly` are listed as *Recommends*, and the player/Settings show a clear
+  hint with the exact install command if the system is missing the codecs.
+
 ## [1.5.43] — 2026-12-26
 
 ### Added
