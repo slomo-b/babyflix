@@ -238,9 +238,11 @@ sudo apt install gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugin
 - **`.github/workflows/ci.yml`** — on push/PR to `main`: frontend typecheck + build and
   `cargo check` on Linux (fast feedback).
 - **`.github/workflows/release.yml`** — on a `v*` tag: builds **Windows, macOS (Intel + Apple
-  Silicon) and Linux**, signs the updater artifacts and **publishes a GitHub Release**. On Linux
-  it installs the GStreamer codec plugins before bundling and verifies afterwards that the
-  AppImage contains `libgstlibav.so`, `libgstvideoparsersbad.so`, `libgstisomp4.so` and
+  Silicon) and Linux**, signs the updater artifacts and **publishes a GitHub Release**. All
+  matrix jobs upload into a **draft release**; a final `publish` job checks that `latest.json`
+  contains every platform and only then publishes the release (with `RELEASE_NOTES.md`) as
+  latest. On Linux it installs the GStreamer codec plugins before bundling and verifies afterwards
+  that the AppImage contains `libgstlibav.so`, `libgstvideoparsersbad.so`, `libgstisomp4.so` and
   `libgstpulseaudio.so`.
 
 Cut a release:

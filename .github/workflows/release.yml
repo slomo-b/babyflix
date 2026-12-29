@@ -83,12 +83,15 @@ jobs:
           # already on the release — a transient network failure, not a build
           # failure. This retries the build, the release fetch and the uploads.
           retryAttempts: '3'
-          # Publish a GitHub Release on tag pushes. The updater reads
-          # /releases/latest/download/latest.json from this (published) release.
+          # Upload everything into a draft release first; the `publish` job at
+          # the bottom makes it the latest release once every platform has
+          # finished. Publishing per-matrix-job exposed a partial latest.json
+          # while the other platforms were still building - the updater then
+          # failed with "None of the fallback platforms ... were found".
           tagName: v__VERSION__
           releaseName: "BabyFlix v__VERSION__"
           releaseBody: "Automatic update assets and installers for Windows, macOS and Linux."
-          releaseDraft: false
+          releaseDraft: true
           prerelease: false
 
       - name: Verify GStreamer codecs are bundled (Linux)
@@ -108,13 +111,6 @@ jobs:
           done
           echo "Bundled GStreamer plugins verified: $(ls "$CHECK_DIR/squashfs-root/usr/lib/gstreamer-1.0" | wc -l) plugins"
 
-      - name: Polish release notes
-        # Apply the curated RELEASE_NOTES.md to the release (once, from Linux).
-        if: startsWith(github.ref, 'refs/tags/') && matrix.platform == 'ubuntu-22.04'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "${{ github.ref_name }}" --title "BabyFlix ${{ github.ref_name }}" --notes-file RELEASE_NOTES.md --latest
-
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -122,3 +118,39 @@ jobs:
           path: |
             src-tauri/target/**/release/bundle/**
           if-no-files-found: warn
+
+  publish:
+    # Runs only when every build job succeeded. The release stays a draft
+    # until here, so the updater never sees a latest.json that is missing
+    # platforms which are still building.
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish release with curated notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          # The updater reads /releases/latest/download/latest.json. Verify the
+          # draft's file lists every platform before the release goes public.
+          mkdir -p updater-check
+          gh release download "$TAG" -p latest.json -D updater-check --clobber
+          python3 - <<'PY'
+          import json
+          p = json.load(open("updater-check/latest.json"))
+          keys = set(p.get("platforms", {}))
+          need = {
+              "darwin-aarch64", "darwin-x86_64",
+              "linux-x86_64", "linux-x86_64-appimage",
+              "windows-x86_64", "windows-x86_64-nsis", "windows-x86_64-msi",
+          }
+          missing = need - keys
+          if missing:
+              raise SystemExit(f"latest.json is incomplete, missing: {sorted(missing)}")
+          print("latest.json complete:", sorted(keys))
+          PY
+          gh release edit "$TAG" --title "BabyFlix $TAG" --notes-file RELEASE_NOTES.md --draft=false --latest
