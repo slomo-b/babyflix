@@ -13,25 +13,23 @@ jobs:
   build:
     strategy:
       fail-fast: false
-      # macOS zuerst: die Matrix startet in der Reihenfolge unten, und mit zwei
-      # parallelen Jobs sind beide macOS-Ziele fertig, bevor Linux und Windows
-      # beginnen. Ohne Limit laufen alle vier gleichzeitig und macOS - der
-      # langsamste - wird als letztes fertig.
-      max-parallel: 2
+      # Run all four targets in parallel: a slow macOS runner queue must never
+      # hold back the Linux and Windows builds (or the publish job that waits
+      # for every platform).
       matrix:
         include:
-          # macOS – Apple Silicon
-          - platform: macos-latest
-            target: aarch64-apple-darwin
-          # macOS – Intel
-          - platform: macos-latest
-            target: x86_64-apple-darwin
           # Linux
           - platform: ubuntu-22.04
             target: ""
           # Windows
           - platform: windows-latest
             target: ""
+          # macOS – Intel
+          - platform: macos-latest
+            target: x86_64-apple-darwin
+          # macOS – Apple Silicon
+          - platform: macos-latest
+            target: aarch64-apple-darwin
 
     runs-on: ${{ matrix.platform }}
     steps:
